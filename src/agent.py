@@ -16,8 +16,8 @@ def client(mode: str) -> MultiServerMCPClient:
     return MultiServerMCPClient({"lakehouse": {
         "transport": "stdio", "command": sys.executable, "args": [server], "env": {"MODE": mode}}})
 
-def graph(tools, model: str, seed: int):
-    llm = ChatOllama(model=model, temperature=0.3, seed=seed, num_ctx=16384, reasoning=False).bind_tools(tools)
+def graph(tools, model: str, seed: int, reasoning: bool = False):
+    llm = ChatOllama(model=model, temperature=0.3, seed=seed, num_ctx=16384, reasoning=reasoning).bind_tools(tools)
 
     async def think(state):
         return {"messages": [await llm.ainvoke([SystemMessage(SYSTEM), *state["messages"]])]}

@@ -46,15 +46,15 @@ def correct(answer: str, truth: float) -> bool:
             pass
     return False
 
-async def run(mode, model, case, i):
+async def run(mode, model, case, i, reasoning=False, timeout=180):
     truth, questions = CASES[case]
     question = questions[i]
-    rec = {"mode": mode, "model": model, "case": case, "question": question, "truth": truth}
+    rec = {"mode": mode, "model": model, "case": case, "question": question, "reasoning": reasoning, "truth": truth}
     t = time.perf_counter()
     async with client(mode).session("lakehouse") as s:
-        app = graph(await load_mcp_tools(s), model, seed=1)
+        app = graph(await load_mcp_tools(s), model, seed=1, reasoning=reasoning)
         try:
-            state = await asyncio.wait_for(app.ainvoke({"messages": [("user", question)]}, {"recursion_limit": 25}), 180)
+            state = await asyncio.wait_for(app.ainvoke({"messages": [("user", question)]}, {"recursion_limit": 25}), timeout)
             msgs = state["messages"]
         except Exception as e:
             return rec | {"seconds": time.perf_counter() - t, "error": type(e).__name__ + ": " + str(e)[:200], "ok": False}
@@ -80,14 +80,16 @@ async def main():
     p.add_argument("--model", default="qwen3:8b")
     p.add_argument("--cases", nargs="*", default=list(CASES))
     p.add_argument("--modes", nargs="*", default=["naive", "guarded", "repaired"])
+    p.add_argument("--reasoning", action="store_true", help="turn on the model's reasoning mode")
+    p.add_argument("--timeout", type=float, default=180, help="seconds allowed per question")
     p.add_argument("--out", help="name of the results file, without .jsonl")
     a = p.parse_args()
     OUT.mkdir(exist_ok=True)
     with open(OUT / f"{a.out or a.model.replace(':', '_')}.jsonl", "a") as f:
         for case in a.cases:
-            for mode in a.modes:
-                for i in range(len(CASES[case][1])):
-                    r = await run(mode, a.model, case, i)
+            for i in range(len(CASES[case][1])):
+                for mode in a.modes:
+                    r = await run(mode, a.model, case, i, a.reasoning, a.timeout)
                     f.write(json.dumps(r, default=str) + "\n"); f.flush()
                     print(f"{case:16s} {mode:8s} {i} ok={r['ok']!s:5} {r['seconds']:6.1f}s "
                           f"{r.get('error') or r['answer'][:110]!r}", flush=True)

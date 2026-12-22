@@ -55,7 +55,19 @@ What the runs show:
 
 In all 10 all-years runs, the agent used one discount column and never combined the two. In one `units` run it also divided the 0-to-1 column by 100. Data: `results/units_warning.jsonl`.
 
-Limits: the model ran with its reasoning mode off (`reasoning=False` in `src/agent.py`), which may matter here. One small model, generated data and few questions. Treat these as failures that can happen, not as rates.
+### Follow-up: does reasoning mode help?
+
+The runs above had the model's reasoning mode off. This repeats the all-years question with it on.
+
+| Version | Correct | Median seconds |
+|---|---|---|
+| guarded | 0/5 | 181 |
+| units | 1/5 | 248 |
+| repaired | 5/5 | 63 |
+
+`naive` was not run with reasoning on. Data: `results/reasoning_on.jsonl`. An earlier attempt with a 180-second limit timed out and is in `results/trials/`.
+
+Limits: one small model, generated data and few questions. Treat these as failures that can happen, not as rates.
 
 ## Run it
 
@@ -71,6 +83,9 @@ uv run python src/summarize.py results/qwen3_8b.jsonl
 
 # the units follow-up, about 2 minutes
 uv run python src/evaluate.py --cases drift_all_years drift_one_year --modes guarded units --out units_warning
+
+# the reasoning follow-up, about 45 minutes
+uv run python src/evaluate.py --cases drift_all_years --modes guarded units repaired --reasoning --timeout 600 --out reasoning_on
 ```
 
 `evaluate.py` appends to the results file, so move the old one first or pass `--out`.
