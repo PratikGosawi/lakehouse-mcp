@@ -66,3 +66,9 @@ def test_repaired_view_gives_one_rate_for_all_years():
     lo, hi = server.query(c, "SELECT min(r), max(r) FROM (SELECT avg(discount_rate) r FROM order_items GROUP BY ship_year)", "repaired")["rows"][0]
     assert 0.049 < lo <= hi < 0.051
     assert not {"phone", "email"} & set(server.describe(c, "customers", "repaired")["columns"])
+
+def test_units_mode_adds_only_the_units_line():
+    c = server.connect("units")
+    units, plain = (server.describe(c, "order_items", m)["warnings"] for m in ("units", "guarded"))
+    assert units[:-1] == plain and "0 to 100" in units[-1]
+    assert not {"phone", "email"} & set(server.describe(c, "customers", "units")["columns"])

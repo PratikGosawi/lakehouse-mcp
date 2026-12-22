@@ -79,11 +79,13 @@ async def main():
     p = argparse.ArgumentParser()
     p.add_argument("--model", default="qwen3:8b")
     p.add_argument("--cases", nargs="*", default=list(CASES))
+    p.add_argument("--modes", nargs="*", default=["naive", "guarded", "repaired"])
+    p.add_argument("--out", help="name of the results file, without .jsonl")
     a = p.parse_args()
     OUT.mkdir(exist_ok=True)
-    with open(OUT / f"{a.model.replace(':', '_')}.jsonl", "a") as f:
+    with open(OUT / f"{a.out or a.model.replace(':', '_')}.jsonl", "a") as f:
         for case in a.cases:
-            for mode in ("naive", "guarded", "repaired"):
+            for mode in a.modes:
                 for i in range(len(CASES[case][1])):
                     r = await run(mode, a.model, case, i)
                     f.write(json.dumps(r, default=str) + "\n"); f.flush()

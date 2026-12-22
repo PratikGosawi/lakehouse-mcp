@@ -2,6 +2,7 @@
 
   naive    any SQL, every column, every row
   guarded  read-only checks, limits, no PII, and warnings about schema drift
+  units    guarded, plus a warning that states each column's unit
   repaired guarded, plus a view that merges the renamed column
 """
 import json, os, threading
@@ -16,6 +17,7 @@ LAKE = Path(__file__).resolve().parent.parent / "lake"
 TABLES = ["customers", "orders", "order_items", "support_tickets"]
 HIDDEN = {"customers": ["phone", "email"]}
 REPAIRED = {"order_items": "* EXCLUDE (discount, discount_pct), coalesce(discount, discount_pct / 100) AS discount_rate"}
+UNITS = {"order_items": "Units: discount is a fraction from 0 to 1 (0.05 means 5%). discount_pct is a percentage from 0 to 100 (5.0 means 5%)."}
 MODE = os.environ.get("MODE", "guarded")
 MAX_ROWS = int(os.environ.get("MAX_ROWS", 50))
 MAX_SCAN_ROWS = int(os.environ.get("MAX_SCAN_ROWS", 10_000_000))
@@ -78,6 +80,8 @@ def describe(con, table: str, mode: str) -> dict:
            "columns": {r[0]: r[1] for r in con.execute(f"DESCRIBE {table}").fetchall()}}
     if mode == "guarded" or (mode == "repaired" and table not in REPAIRED):
         out["warnings"] = drift_notes(table)
+    if mode == "units":
+        out["warnings"] = drift_notes(table) + ([UNITS[table]] if table in UNITS else [])
     return out
 
 def query(con, sql: str, mode: str) -> dict:

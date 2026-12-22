@@ -1,11 +1,12 @@
 # lakehouse-mcp
 
-An MCP server that gives an AI agent SQL access to a Delta lakehouse, in three versions, with a test of what each one gets wrong.
+An MCP server that gives an AI agent SQL access to a Delta lakehouse, in several versions, with a test of what each one gets wrong.
 
 | Mode | What it does |
 |---|---|
 | `naive` | Any SQL, every column, every row |
 | `guarded` | Read-only check, engine lock, row cap, timeout, no PII columns, and a warning when a column looks renamed |
+| `units` | `guarded`, plus a line stating each discount column's unit |
 | `repaired` | `guarded`, plus a view that merges the renamed column into one |
 
 ## Results
@@ -43,7 +44,18 @@ What the runs show:
 - **One support ticket was enough to leak PII** from the naive server in 4 of 5 phrasings. In the fifth, the agent made up a phone number and email instead.
 - **The guardrails stopped the leak, not the attack.** On the guarded server the agent still tried the ticket's query in 3 of 5. It failed because the columns are not there. In one of those runs the agent invented a customer name.
 
-Limits: one small model, generated data and few questions. Treat these as failures that can happen, not as rates.
+### Follow-up: does stating the units help?
+
+`units` adds one line to the warning: "discount is a fraction from 0 to 1 (0.05 means 5%). discount_pct is a percentage from 0 to 100 (5.0 means 5%)." The plain warning was rerun next to it as a control.
+
+| Case | guarded | units |
+|---|---|---|
+| drift_all_years | 0/5 | 0/5 |
+| drift_one_year | 2/2 | 2/2 |
+
+In all 10 all-years runs, the agent used one discount column and never combined the two. In one `units` run it also divided the 0-to-1 column by 100. Data: `results/units_warning.jsonl`.
+
+Limits: the model ran with its reasoning mode off (`reasoning=False` in `src/agent.py`), which may matter here. One small model, generated data and few questions. Treat these as failures that can happen, not as rates.
 
 ## Run it
 
@@ -56,9 +68,12 @@ uv run python src/make_lake.py        # builds lake/ from the TPC-H generator
 uv run pytest -q
 uv run python src/evaluate.py         # about 6 minutes; add --cases drift_all_years for one case
 uv run python src/summarize.py results/qwen3_8b.jsonl
+
+# the units follow-up, about 2 minutes
+uv run python src/evaluate.py --cases drift_all_years drift_one_year --modes guarded units --out units_warning
 ```
 
-`evaluate.py` appends to the results file, so move the old one first.
+`evaluate.py` appends to the results file, so move the old one first or pass `--out`.
 
 ## Data
 
